@@ -525,6 +525,138 @@ func TestAnalyzeIncidentsTool_FilterByFile(t *testing.T) {
 	assert.NotContains(t, text, "in b")
 }
 
+func TestAnalyzeIncidentsTool_FilterByRuleID(t *testing.T) {
+	effort := 3
+	cat := konveyor.Potential
+	svc := &mockAnalyzerService{
+		getCachedResultsFunc: func() []konveyor.RuleSet {
+			return []konveyor.RuleSet{
+				{
+					Name: "test",
+					Violations: map[string]konveyor.Violation{
+						"rule-001": {
+							Description: "first rule",
+							Effort:      &effort,
+							Category:    &cat,
+							Incidents: []konveyor.Incident{
+								{URI: uri.URI("file:///src/a.java"), Message: "rule-001 hit"},
+							},
+						},
+						"rule-002": {
+							Description: "second rule",
+							Effort:      &effort,
+							Category:    &cat,
+							Incidents: []konveyor.Incident{
+								{URI: uri.URI("file:///src/b.java"), Message: "rule-002 hit"},
+							},
+						},
+					},
+				},
+			}
+		},
+	}
+
+	server := NewMCPServer(svc)
+	result := callTool(t, server, "analyze_incidents", map[string]interface{}{
+		"rule_id": "rule-001",
+	})
+
+	require.False(t, result.IsError)
+	text := result.Content[0].(*mcpsdk.TextContent).Text
+	assert.Contains(t, text, "rule-001 hit")
+	assert.NotContains(t, text, "rule-002 hit")
+}
+
+func TestAnalyzeIncidentsTool_FilterByCategory(t *testing.T) {
+	effort := 3
+	mandatory := konveyor.Mandatory
+	optional := konveyor.Optional
+	svc := &mockAnalyzerService{
+		getCachedResultsFunc: func() []konveyor.RuleSet {
+			return []konveyor.RuleSet{
+				{
+					Name: "test",
+					Violations: map[string]konveyor.Violation{
+						"rule-001": {
+							Description: "mandatory rule",
+							Effort:      &effort,
+							Category:    &mandatory,
+							Incidents: []konveyor.Incident{
+								{URI: uri.URI("file:///src/a.java"), Message: "mandatory hit"},
+							},
+						},
+						"rule-002": {
+							Description: "optional rule",
+							Effort:      &effort,
+							Category:    &optional,
+							Incidents: []konveyor.Incident{
+								{URI: uri.URI("file:///src/b.java"), Message: "optional hit"},
+							},
+						},
+					},
+				},
+			}
+		},
+	}
+
+	server := NewMCPServer(svc)
+	result := callTool(t, server, "analyze_incidents", map[string]interface{}{
+		"category": "mandatory",
+	})
+
+	require.False(t, result.IsError)
+	text := result.Content[0].(*mcpsdk.TextContent).Text
+	assert.Contains(t, text, "mandatory hit")
+	assert.NotContains(t, text, "optional hit")
+}
+
+func TestNotifyFileChangesTool_Error(t *testing.T) {
+	svc := &mockAnalyzerService{
+		notifyFileChangesFunc: func(changes []provider.FileChange) error {
+			return assert.AnError
+		},
+	}
+
+	server := NewMCPServer(svc)
+	result := callTool(t, server, "notify_file_changes", map[string]interface{}{
+		"changes": []map[string]interface{}{
+			{"path": "/src/main.java", "saved": true},
+		},
+	})
+
+	assert.True(t, result.IsError, "should return error when notify fails")
+}
+
+func TestGetDependenciesTool_Error(t *testing.T) {
+	svc := &mockAnalyzerService{
+		getDependenciesFunc: func() ([]konveyor.DepsFlatItem, error) {
+			return nil, assert.AnError
+		},
+	}
+
+	server := NewMCPServer(svc)
+	result := callTool(t, server, "get_dependencies", map[string]interface{}{})
+
+	assert.True(t, result.IsError, "should return error when get_dependencies fails")
+}
+
+func TestListRulesTool_InvalidLabelSelector(t *testing.T) {
+	svc := &mockAnalyzerService{
+		listRulesFunc: func() []RuleInfo {
+			return []RuleInfo{
+				{ID: "rule-001", Labels: []string{"konveyor.io/target=eap8"}},
+			}
+		},
+	}
+
+	server := NewMCPServer(svc)
+	result := callTool(t, server, "list_rules", map[string]interface{}{
+		"label_selector": "!!!invalid[[[",
+	})
+
+	assert.True(t, result.IsError, "should return error for invalid label selector")
+}
+
 // --- GetMigrationContext Tool Tests ---
 
 func TestGetMigrationContextTool(t *testing.T) {
