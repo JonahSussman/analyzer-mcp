@@ -1,0 +1,11 @@
+name: Koncur Integration Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  koncur-test:
+    uses: konveyor/ci/.github/workflows/e2e-mcp-koncur.yaml@main
+    secrets: inherit

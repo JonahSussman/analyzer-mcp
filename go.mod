@@ -5,6 +5,7 @@ go 1.25.0
 require (
 	github.com/cenkalti/rpc2 v1.0.5
 	github.com/go-logr/logr v1.4.3
+	github.com/go-logr/stdr v1.2.2
 	github.com/konveyor/analyzer-lsp v0.9.0-beta.1.0.20260409003728-110b745a8404
 	github.com/konveyor/kai-analyzer v0.0.0-00010101000000-000000000000
 	github.com/modelcontextprotocol/go-sdk v1.5.0
@@ -26,7 +27,6 @@ require (
 	github.com/cenkalti/hub v1.0.2 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/dlclark/regexp2 v1.11.4 // indirect
-	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
 	github.com/golang/groupcache v0.0.0-20210331224755-41bb18bfe9da // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
@@ -62,5 +62,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-// TODO: Remove once konveyor/kai#926 is merged and released
-replace github.com/konveyor/kai-analyzer => /home/jonah/Projects/github.com/konveyor/kai/kai_analyzer_rpc
+replace github.com/konveyor/kai-analyzer => github.com/konveyor/kai/kai_analyzer_rpc v0.0.0-20260416204521-29ae739ba4a3
