@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"testing"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -446,6 +447,50 @@ func TestValidateRulesTool_MissingWhen(t *testing.T) {
 	err := json.Unmarshal([]byte(text), &vr)
 	require.NoError(t, err)
 	assert.False(t, vr.Valid, "rule without 'when' block should be invalid")
+	assert.NotEmpty(t, vr.Errors)
+}
+
+func TestValidateRulesTool_WithFilePath(t *testing.T) {
+	svc := &mockAnalyzerService{}
+
+	// Write a valid rules file to a temp directory
+	tmpDir := t.TempDir()
+	rulesFile := tmpDir + "/rules.yaml"
+	err := os.WriteFile(rulesFile, []byte(`- ruleID: test-001
+  message: test message
+  when:
+    builtin.file:
+      pattern: "*.go"
+`), 0600)
+	require.NoError(t, err)
+
+	server := NewMCPServer(svc)
+	result := callTool(t, server, "validate_rules", map[string]interface{}{
+		"rules_path": rulesFile,
+	})
+
+	require.False(t, result.IsError)
+	text := result.Content[0].(*mcpsdk.TextContent).Text
+	var vr validationResult
+	err = json.Unmarshal([]byte(text), &vr)
+	require.NoError(t, err)
+	assert.True(t, vr.Valid)
+}
+
+func TestValidateRulesTool_NonexistentFile(t *testing.T) {
+	svc := &mockAnalyzerService{}
+
+	server := NewMCPServer(svc)
+	result := callTool(t, server, "validate_rules", map[string]interface{}{
+		"rules_path": "/nonexistent/path/rules.yaml",
+	})
+
+	require.False(t, result.IsError)
+	text := result.Content[0].(*mcpsdk.TextContent).Text
+	var vr validationResult
+	err := json.Unmarshal([]byte(text), &vr)
+	require.NoError(t, err)
+	assert.False(t, vr.Valid)
 	assert.NotEmpty(t, vr.Errors)
 }
 

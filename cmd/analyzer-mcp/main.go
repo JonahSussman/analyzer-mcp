@@ -12,44 +12,57 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func main() {
+// buildConfig extracts CLI flags into a Config struct.
+func buildConfig(cmd *cobra.Command) Config {
+	rules, _ := cmd.Flags().GetString("rules")
+	providerConfig, _ := cmd.Flags().GetString("provider-config")
+	labelSelector, _ := cmd.Flags().GetString("label-selector")
+	incidentLimit, _ := cmd.Flags().GetInt("incident-limit")
+	codeSnipLimit, _ := cmd.Flags().GetInt("code-snip-limit")
+	contextLines, _ := cmd.Flags().GetInt("context-lines")
+	transport, _ := cmd.Flags().GetString("transport")
+	httpAddr, _ := cmd.Flags().GetString("http-addr")
+	oauthToken, _ := cmd.Flags().GetString("oauth-token")
+	if oauthToken == "" {
+		oauthToken = os.Getenv("MCP_OAUTH_TOKEN")
+	}
+	verbosity, _ := cmd.Flags().GetInt("verbosity")
+
+	return Config{
+		Rules:          rules,
+		ProviderConfig: providerConfig,
+		LabelSelector:  labelSelector,
+		IncidentLimit:  incidentLimit,
+		CodeSnipLimit:  codeSnipLimit,
+		ContextLines:   contextLines,
+		Transport:      transport,
+		HTTPAddr:       httpAddr,
+		OAuthToken:     oauthToken,
+		Verbosity:      verbosity,
+	}
+}
+
+// validateConfig checks that required fields are set.
+func validateConfig(cfg Config) error {
+	if cfg.Rules == "" {
+		return fmt.Errorf("--rules is required")
+	}
+	if cfg.ProviderConfig == "" {
+		return fmt.Errorf("--provider-config is required")
+	}
+	return nil
+}
+
+func newRootCommand() *cobra.Command {
 	rootCmd := &cobra.Command{
 		Use:   "analyzer-mcp",
 		Short: "Konveyor Analyzer MCP Server",
 		Long:  "Model Context Protocol server that exposes Konveyor static analysis capabilities to AI assistants.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			rules, _ := cmd.Flags().GetString("rules")
-			providerConfig, _ := cmd.Flags().GetString("provider-config")
-			labelSelector, _ := cmd.Flags().GetString("label-selector")
-			incidentLimit, _ := cmd.Flags().GetInt("incident-limit")
-			codeSnipLimit, _ := cmd.Flags().GetInt("code-snip-limit")
-			contextLines, _ := cmd.Flags().GetInt("context-lines")
-			transport, _ := cmd.Flags().GetString("transport")
-			httpAddr, _ := cmd.Flags().GetString("http-addr")
-			oauthToken, _ := cmd.Flags().GetString("oauth-token")
-			if oauthToken == "" {
-				oauthToken = os.Getenv("MCP_OAUTH_TOKEN")
-			}
-			verbosity, _ := cmd.Flags().GetInt("verbosity")
+			cfg := buildConfig(cmd)
 
-			cfg := Config{
-				Rules:          rules,
-				ProviderConfig: providerConfig,
-				LabelSelector:  labelSelector,
-				IncidentLimit:  incidentLimit,
-				CodeSnipLimit:  codeSnipLimit,
-				ContextLines:   contextLines,
-				Transport:      transport,
-				HTTPAddr:       httpAddr,
-				OAuthToken:     oauthToken,
-				Verbosity:      verbosity,
-			}
-
-			if cfg.Rules == "" {
-				return fmt.Errorf("--rules is required")
-			}
-			if cfg.ProviderConfig == "" {
-				return fmt.Errorf("--provider-config is required")
+			if err := validateConfig(cfg); err != nil {
+				return err
 			}
 
 			// Log to stderr so stdout stays clean for stdio MCP transport.
@@ -93,7 +106,11 @@ func main() {
 	rootCmd.Flags().String("oauth-token", "", "Bearer token for OAuth 2.1 auth on HTTP transport (env: MCP_OAUTH_TOKEN)")
 	rootCmd.Flags().Int("verbosity", 0, "Log verbosity level")
 
-	if err := rootCmd.Execute(); err != nil {
+	return rootCmd
+}
+
+func main() {
+	if err := newRootCommand().Execute(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}

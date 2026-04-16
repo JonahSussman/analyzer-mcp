@@ -312,6 +312,29 @@ func TestKaiAnalyzerService_GetDependencies(t *testing.T) {
 	assert.Equal(t, "org.springframework:spring-core", result[0].Dependencies[0].Name)
 }
 
+func TestKaiAnalyzerService_GetDependencies_EmptyDeps(t *testing.T) {
+	mock := &mockKaiAnalyzer{
+		providersFunc: func() map[string]provider.InternalProviderClient {
+			return map[string]provider.InternalProviderClient{
+				"java": &mockProviderClient{
+					dependencies: map[uri.URI][]*provider.Dep{
+						uri.URI("file:///pom.xml"): {},
+					},
+				},
+			}
+		},
+	}
+
+	svc := &kaiAnalyzerService{
+		analyzer: mock,
+		logger:   logr.Discard(),
+	}
+
+	result, err := svc.GetDependencies()
+	require.NoError(t, err)
+	assert.Empty(t, result, "should skip file URIs with empty dependency lists")
+}
+
 func TestKaiAnalyzerService_GetDependencies_PartialError(t *testing.T) {
 	mock := &mockKaiAnalyzer{
 		providersFunc: func() map[string]provider.InternalProviderClient {
